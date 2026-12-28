@@ -31,6 +31,23 @@ public partial class MainWindow : Window
         Left = area.Right - Width;
         Top = area.Top + (area.Height - Height) / 2;
     }
+    void HandleEnter(object sender, System.Windows.Input.MouseEventArgs e) => HoverEdge(true);
+    void HandleLeave(object sender, System.Windows.Input.MouseEventArgs e) => HoverEdge(false);
+    void HoverEdge(bool enter)
+    {
+        // Keep the right edge anchored while the curved lip gently expands.
+        if (EdgeShape.RenderTransform is not System.Windows.Media.ScaleTransform)
+            EdgeShape.RenderTransform = new System.Windows.Media.ScaleTransform(1, 1);
+        var scale = (System.Windows.Media.ScaleTransform)EdgeShape.RenderTransform;
+        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+        scale.BeginAnimation(System.Windows.Media.ScaleTransform.ScaleXProperty,
+            new DoubleAnimation(enter ? 1.45 : 1, TimeSpan.FromMilliseconds(220)) { EasingFunction = ease });
+        if (Handle.RenderTransform is not System.Windows.Media.TranslateTransform)
+            Handle.RenderTransform = new System.Windows.Media.TranslateTransform();
+        var move = (System.Windows.Media.TranslateTransform)Handle.RenderTransform;
+        move.BeginAnimation(System.Windows.Media.TranslateTransform.XProperty,
+            new DoubleAnimation(enter ? -7 : 0, TimeSpan.FromMilliseconds(220)) { EasingFunction = ease });
+    }
     void Toggle(object sender, RoutedEventArgs e) => SetOpen(!expanded);
     void SetOpen(bool open)
     {
@@ -58,7 +75,7 @@ public partial class MainWindow : Window
         NoticeText.Text = message; Notice.Visibility = Visibility.Visible;
         noticeTimer.Stop(); noticeTimer.Start();
     }
-    async void CopyClick(object sender, RoutedEventArgs e)
+    async void PasteClick(object sender, RoutedEventArgs e)
     {
         if (busy) return;
         busy = true;
@@ -76,7 +93,7 @@ public partial class MainWindow : Window
         catch (Exception) { ShowNotice("ارسال ناموفق بود"); }
         finally { busy = false; }
     }
-    async void PasteClick(object sender, RoutedEventArgs e)
+    async void CopyClick(object sender, RoutedEventArgs e)
     {
         if (busy) return;
         busy = true;
