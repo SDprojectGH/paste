@@ -1,0 +1,93 @@
+using System.Net.Http;
+using System.Net.Http.Json;
+using System.Text.Json;
+using System.Windows;
+using System.Windows.Input;
+using System.Windows.Media.Animation;
+using System.Windows.Threading;
+namespace PasteWidget;
+public partial class MainWindow : Window
+{
+    const string Api = "https://starlights.ir/paste/api.php";
+    static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(15) };
+    bool expanded, busy;
+    int animationVersion;
+    readonly DispatcherTimer noticeTimer = new() { Interval = TimeSpan.FromSeconds(3) };
+    public MainWindow()
+    {
+        InitializeComponent();
+        Loaded += (_, _) => Place();
+        SystemParameters.StaticPropertyChanged += (_, _) => Dispatcher.Invoke(Place);
+        noticeTimer.Tick += (_, _) => { noticeTimer.Stop(); Notice.Visibility = Visibility.Collapsed; };
+        MouseLeave += (_, _) => { if (expanded) SetOpen(false); };
+    }
+    void Place()
+    {
+        var area = SystemParameters.WorkArea;
+        Left = area.Right - Width;
+        Top = area.Top + (area.Height - Height) / 2;
+    }
+    void Toggle(object sender, RoutedEventArgs e) => SetOpen(!expanded);
+    void SetOpen(bool open)
+    {
+        expanded = open;
+        int version = ++animationVersion;
+        Animate(CopyButton, CopyMove, open, 32, 38, version);
+        Animate(PasteButton, PasteMove, open, 32, -38, version);
+    }
+    void Animate(System.Windows.Controls.Button b, System.Windows.Media.TranslateTransform t, bool open, double dx, double dy, int version)
+    {
+        if (open && b.Visibility != Visibility.Visible)
+        {
+            t.X = dx; t.Y = dy; b.Opacity = 0; b.Visibility = Visibility.Visible;
+        }
+        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+        var duration = new Duration(TimeSpan.FromMilliseconds(280));
+        t.BeginAnimation(System.Windows.Media.TranslateTransform.XProperty, new DoubleAnimation(open ? 0 : dx, duration) { EasingFunction = ease });
+        t.BeginAnimation(System.Windows.Media.TranslateTransform.YProperty, new DoubleAnimation(open ? 0 : dy, duration) { EasingFunction = ease });
+        var fade = new DoubleAnimation(open ? 1 : 0, duration) { EasingFunction = ease };
+        fade.Completed += (_, _) => { if (!open && version == animationVersion) b.Visibility = Visibility.Collapsed; };
+        b.BeginAnimation(OpacityProperty, fade);
+    }
+    void ShowNotice(string message)
+    {
+        NoticeText.Text = message; Notice.Visibility = Visibility.Visible;
+        noticeTimer.Stop(); noticeTimer.Start();
+    }
+    async void CopyClick(object sender, RoutedEventArgs e)
+    {
+        if (busy) return;
+        busy = true;
+        try
+        {
+            // Read the existing Windows clipboard; never synthesize keyboard shortcuts.
+            string text = Clipboard.ContainsText() ? Clipboard.GetText() : "";
+            if (string.IsNullOrEmpty(text)) { ShowNotice("کلیپ‌بورد متن ندارد"); return; }
+            using var response = await Http.PostAsJsonAsync(Api, new { text });
+            response.EnsureSuccessStatusCode();
+            using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            if (!json.RootElement.GetProperty("success").GetBoolean()) throw new Exception("API");
+            SetOpen(false); ShowNotice("متن به سایت ارسال شد");
+        }
+        catch (Exception) { ShowNotice("ارسال ناموفق بود"); }
+        finally { busy = false; }
+    }
+    async void PasteClick(object sender, RoutedEventArgs e)
+    {
+        if (busy) return;
+        busy = true;
+        try
+        {
+            using var response = await Http.GetAsync(Api);
+            response.EnsureSuccessStatusCode();
+            using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            if (!json.RootElement.GetProperty("success").GetBoolean()) throw new Exception("API");
+            string? text = json.RootElement.GetProperty("latest").GetProperty("text").GetString();
+            if (string.IsNullOrEmpty(text)) { ShowNotice("متنی در سایت نیست"); return; }
+            Clipboard.SetText(text);
+            SetOpen(false); ShowNotice("متن سایت در کلیپ‌بورد قرار گرفت");
+        }
+        catch (Exception) { ShowNotice("دریافت ناموفق بود"); }
+        finally { busy = false; }
+    }
+}
