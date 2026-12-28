@@ -8,11 +8,11 @@
     <Path Stroke="#FFFFFF" StrokeThickness="1.8" Fill="#15161B" Data="M 9,3 Q 9,1 12,1 Q 15,1 15,3 L 16,3 L 16,8 L 8,8 L 8,3 Z" />
    </Canvas></Viewbox></Border></ControlTemplate></Button.Template>
   </Button>
-  <Button x:Name="CopyButton" Canvas.Left="128" Canvas.Top="52" Width="42" Height="42" Click="CopyClick" ToolTip="Copy clipboard to site" Visibility="Collapsed" Focusable="False" Cursor="Hand">
+  <Button x:Name="CopyButton" Canvas.Left="128" Canvas.Top="52" Width="42" Height="42" Click="CopyClick" ToolTip="Copy — receive from site" Visibility="Collapsed" Focusable="False" Cursor="Hand">
    <Button.RenderTransform><TranslateTransform x:Name="CopyMove" /></Button.RenderTransform>
    <Button.Template><ControlTemplate TargetType="Button"><Border x:Name="b" Background="#292C34" CornerRadius="21"><Viewbox Width="20" Height="20"><Canvas Width="24" Height="24"><Path Stroke="White" StrokeThickness="1.8" StrokeLineJoin="Round" Data="M 8,16 L 4,16 Q 2,16 2,14 L 2,4 Q 2,2 4,2 L 14,2 Q 16,2 16,4 L 16,7 M 10,8 L 20,8 Q 22,8 22,10 L 22,20 Q 22,22 20,22 L 10,22 Q 8,22 8,20 L 8,10 Q 8,8 10,8 Z"/></Canvas></Viewbox></Border><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#454A56"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Button.Template>
   </Button>
-  <Button x:Name="PasteButton" Canvas.Left="128" Canvas.Top="126" Width="42" Height="42" Click="PasteClick" ToolTip="Receive site text into clipboard" Visibility="Collapsed" Focusable="False" Cursor="Hand">
+  <Button x:Name="PasteButton" Canvas.Left="128" Canvas.Top="126" Width="42" Height="42" Click="PasteClick" ToolTip="Paste — send clipboard to site" Visibility="Collapsed" Focusable="False" Cursor="Hand">
    <Button.RenderTransform><TranslateTransform x:Name="PasteMove" /></Button.RenderTransform>
    <Button.Template><ControlTemplate TargetType="Button"><Border x:Name="b" Background="#292C34" CornerRadius="21"><Viewbox Width="20" Height="22"><Canvas Width="24" Height="26"><Path Stroke="White" StrokeThickness="1.8" StrokeLineJoin="Round" Data="M 8,5 L 5,5 Q 3,5 3,8 L 3,23 Q 3,25 5,25 L 19,25 Q 21,25 21,23 L 21,8 Q 21,5 19,5 L 16,5 M 9,3 Q 9,1 12,1 Q 15,1 15,3 L 16,3 L 16,8 L 8,8 L 8,3 Z"/></Canvas></Viewbox></Border><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#454A56"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Button.Template>
   </Button>
