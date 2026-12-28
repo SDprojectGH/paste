@@ -1,0 +1,282 @@
+@import "tailwindcss";
+
+/* Liquid Glass Stylesheet - Apple VisionOS & iOS inspired glassmorphic design */
+
+/* Reset & Base variables */
+:root {
+  --bg-dark: #06060c;
+  --glass-bg: rgba(18, 18, 24, 0.35);
+  --glass-bg-hover: rgba(255, 255, 255, 0.08);
+  --glass-border: rgba(255, 255, 255, 0.08);
+  --glass-border-hover: rgba(255, 255, 255, 0.16);
+  --glass-glow: rgba(99, 102, 241, 0.15);
+  --accent-color: #6366f1; /* Indigo */
+  --accent-glow: rgba(99, 102, 241, 0.3);
+}
+
+/* Custom Selection Highlight */
+::selection {
+  background: rgba(99, 102, 241, 0.3);
+  color: #ffffff;
+}
+
+/* Smooth Scrolling & Custom Scrollbar */
+.scrollbar-thin::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+.scrollbar-thin::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.01);
+  border-radius: 10px;
+}
+
+.scrollbar-thin::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  transition: background 0.3s ease;
+}
+
+.scrollbar-thin::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.25);
+}
+
+/* Background Orbit Animation for Floating Glowing Orbs */
+@keyframes orbit {
+  0% {
+    transform: translate(0px, 0px) scale(1) rotate(0deg);
+  }
+  50% {
+    transform: translate(8%, 12%) scale(1.15) rotate(180deg);
+  }
+  100% {
+    transform: translate(-5%, -8%) scale(0.9) rotate(360deg);
+  }
+}
+
+.animate-orbit {
+  animation: orbit 25s infinite alternate ease-in-out;
+}
+
+.animate-orbit-reverse {
+  animation: orbit 30s infinite alternate-reverse ease-in-out;
+}
+
+/* Floating Animation for Buttons */
+@keyframes float {
+  0% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+  100% {
+    transform: translateY(0px);
+  }
+}
+
+.animate-float {
+  animation: float 6s infinite ease-in-out;
+}
+
+/* Pulse Glow Effect */
+@keyframes pulse-glow {
+  0%, 100% {
+    box-shadow: 0 30px 70px rgba(0, 0, 0, 0.5),
+                0 0 20px rgba(99, 102, 241, 0.05),
+                inset 0 1px 1px rgba(255, 255, 255, 0.1);
+  }
+  50% {
+    box-shadow: 0 30px 70px rgba(0, 0, 0, 0.5),
+                0 0 35px rgba(99, 102, 241, 0.15),
+                inset 0 1px 1px rgba(255, 255, 255, 0.15);
+  }
+}
+
+.glass-card-glow {
+  animation: pulse-glow 8s infinite ease-in-out;
+}
+
+/* Shimmer Highlight Effect on Hover */
+.shimmer-btn::after {
+  content: '';
+  position: absolute;
+  top: -50%;
+  left: -50%;
+  width: 200%;
+  height: 200%;
+  background: linear-gradient(
+    45deg,
+    transparent 45%,
+    rgba(255, 255, 255, 0.1) 50%,
+    transparent 55%
+  );
+  transform: translate(-100%, -100%);
+  transition: transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.shimmer-btn:hover::after {
+  transform: translate(100%, 100%);
+}
+
+/* Hamburger Morph States */
+.menu-open #bar1 {
+  transform: translateY(8px) rotate(45deg);
+}
+
+.menu-open #bar2 {
+  opacity: 0;
+  transform: scale(0.5);
+}
+
+.menu-open #bar3 {
+  transform: translateY(-8px) rotate(-45deg);
+}
+
+/* Smooth CSS transitions for state updates */
+.text-updating {
+  filter: blur(8px) scale(0.97);
+  opacity: 0.2;
+  transform: translateY(5px);
+}
+
+.transition-text {
+  transition: filter 0.35s cubic-bezier(0.25, 1, 0.5, 1),
+              opacity 0.35s cubic-bezier(0.25, 1, 0.5, 1),
+              transform 0.35s cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+/* Glass Indicator Pulsing Glow */
+.status-pulse {
+  position: relative;
+}
+
+.status-pulse::after {
+  content: '';
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  top: 0;
+  left: 0;
+  background: inherit;
+  border-radius: inherit;
+  animation: status-ripple 2s infinite ease-out;
+}
+
+@keyframes status-ripple {
+  0% {
+    transform: scale(1);
+    opacity: 0.8;
+  }
+  100% {
+    transform: scale(3);
+    opacity: 0;
+  }
+}
+
+/* Real iOS Glassmorphic styling classes */
+.glass-panel {
+  background: var(--glass-bg);
+  backdrop-filter: blur(40px) saturate(190%);
+  -webkit-backdrop-filter: blur(40px) saturate(190%);
+  border: 1px solid var(--glass-border);
+  box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3),
+              inset 0 1px 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+.glass-panel-heavy {
+  background: rgba(8, 8, 12, 0.6);
+  backdrop-filter: blur(50px) saturate(200%);
+  -webkit-backdrop-filter: blur(50px) saturate(200%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 20px 50px 0 rgba(0, 0, 0, 0.5),
+              inset 0 1px 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+.glass-input {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.glass-input:focus {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(99, 102, 241, 0.4);
+  box-shadow: 0 0 20px rgba(99, 102, 241, 0.15);
+}
+
+/* Scroll-free layout overrides & strict zoom blocking */
+html, body, #root {
+  height: 100dvh;
+  max-height: 100dvh;
+  height: -webkit-fill-available;
+  overflow: hidden !important;
+  overscroll-behavior: none;
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  left: 0;
+  top: 0;
+  touch-action: manipulation;
+  -webkit-text-size-adjust: 100%;
+}
+
+/* History Card Hover Glow */
+.history-card {
+  transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.history-card:hover {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.15);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.2),
+              inset 0 1px 1px rgba(255, 255, 255, 0.05);
+}
+
+/* Individual delete button inside history card */
+.history-delete-btn {
+  opacity: 0.4;
+  transition: all 0.2s ease;
+}
+
+.history-card:hover .history-delete-btn {
+  opacity: 0.9;
+}
+
+.history-delete-btn:hover {
+  color: #f87171 !important;
+  background: rgba(239, 68, 68, 0.15) !important;
+  border-color: rgba(239, 68, 68, 0.25) !important;
+}
+
+/* Custom Toast Animation */
+@keyframes toast-in {
+  0% {
+    transform: translate(-50%, -30px) scale(0.9);
+    opacity: 0;
+  }
+  100% {
+    transform: translate(-50%, 0) scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes toast-out {
+  0% {
+    transform: translate(-50%, 0) scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -20px) scale(0.95);
+    opacity: 0;
+  }
+}
+
+.toast-active {
+  animation: toast-in 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.toast-exit {
+  animation: toast-out 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}

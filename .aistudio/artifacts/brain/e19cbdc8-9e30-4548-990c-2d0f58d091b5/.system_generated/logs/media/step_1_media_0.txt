@@ -1,0 +1,694 @@
+/**
+ * Liquid Glass Clipboard Sharing - Core Frontend Script
+ * Optimized for peak performance, smooth transitions, and zoom protection.
+ */
+
+document.addEventListener('DOMContentLoaded', () => {
+    // STATE MANAGEMENT
+    let state = {
+        currentText: '',
+        lastTime: '',
+        history: [],
+        serverMode: false,
+        autoSync: true,
+        syncInterval: 5000, // default 5 seconds
+        intervalId: null
+    };
+
+    // DOM ELEMENTS
+    const textDisplay = document.getElementById('text-display');
+    const timeDisplay = document.getElementById('time-display');
+    const charCount = document.getElementById('char-count');
+    const syncStatus = document.getElementById('sync-status');
+    const syncDot = document.getElementById('sync-dot');
+    
+    const copyBtn = document.getElementById('copy-btn');
+    const pasteBtn = document.getElementById('paste-btn');
+    const menuToggleBtn = document.getElementById('menu-toggle-btn');
+    
+    const sideDrawer = document.getElementById('side-drawer');
+    const historyList = document.getElementById('history-list');
+    const clearHistoryBtn = document.getElementById('clear-history-btn');
+    
+    const autoSyncToggle = document.getElementById('auto-sync-toggle');
+    const autoSyncDot = document.getElementById('auto-sync-dot');
+    const intervalOptions = document.querySelectorAll('.interval-opt');
+    
+    const pasteModal = document.getElementById('paste-modal');
+    const modalPasteInput = document.getElementById('modal-paste-input');
+    const modalCancelBtn = document.getElementById('modal-cancel-btn');
+    const modalSyncBtn = document.getElementById('modal-sync-btn');
+    
+    const toastContainer = document.getElementById('toast-container');
+
+    // PWA Service Worker Registration
+    function registerServiceWorker() {
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('sw.js')
+                    .then((reg) => {
+                        console.log('Liquid Glass SW: Registered successfully.', reg.scope);
+                    })
+                    .catch((err) => {
+                        console.warn('Liquid Glass SW: Registration failed.', err);
+                    });
+            });
+        }
+    }
+
+    // 1. DUAL-MODE DETECTION (Server vs LocalStorage)
+    async function init() {
+        // Register PWA service worker
+        registerServiceWorker();
+
+        // Load settings from LocalStorage
+        loadSettings();
+        
+        // Test if PHP backend is available
+        try {
+            const response = await fetch('fetch.php', { method: 'GET', cache: 'no-store' });
+            if (response.ok) {
+                const data = await response.json();
+                if (data && data.latest) {
+                    state.serverMode = true;
+                    console.log('Liquid Glass: Connected to PHP backend.');
+                }
+            }
+        } catch (e) {
+            console.warn('Liquid Glass: PHP backend not found or unreachable. Falling back to LocalStorage mode.', e);
+        }
+
+        // Update status indicator
+        updateStatusIndicator();
+
+        // Initial fetch
+        await fetchData();
+
+        // Start auto-sync loop
+        setupAutoSync();
+        
+        // Bind event listeners
+        bindEvents();
+
+        // Strict Zoom Blocking for iOS Safari (Pinch-to-zoom prevention)
+        document.addEventListener('gesturestart', (e) => {
+            e.preventDefault();
+        });
+    }
+
+    // Load user configuration from LocalStorage
+    function loadSettings() {
+        const localAutoSync = localStorage.getItem('lg_auto_sync');
+        if (localAutoSync !== null) {
+            state.autoSync = localAutoSync === 'true';
+        }
+        
+        const localInterval = localStorage.getItem('lg_sync_interval');
+        if (localInterval !== null) {
+            state.syncInterval = parseInt(localInterval, 10);
+        }
+        
+        updateSettingsUI();
+    }
+
+    // Toggle button state with correct translation classes
+    function updateSettingsUI() {
+        if (state.autoSync) {
+            autoSyncToggle.classList.remove('bg-white/10');
+            autoSyncToggle.classList.add('bg-indigo-600/80');
+            autoSyncDot.classList.remove('translate-x-0');
+            autoSyncDot.classList.add('translate-x-5');
+        } else {
+            autoSyncToggle.classList.remove('bg-indigo-600/80');
+            autoSyncToggle.classList.add('bg-white/10');
+            autoSyncDot.classList.remove('translate-x-5');
+            autoSyncDot.classList.add('translate-x-0');
+        }
+
+        // Active interval selector styling
+        intervalOptions.forEach(opt => {
+            const val = parseInt(opt.getAttribute('data-value'), 10);
+            if (val === state.syncInterval) {
+                opt.className = 'interval-opt text-xs text-center py-1 rounded text-white/95 bg-white/10 shadow border border-white/5 font-medium cursor-pointer transition-all';
+            } else {
+                opt.className = 'interval-opt text-xs text-center py-1 rounded text-white/40 hover:text-white/70 cursor-pointer transition-all';
+            }
+        });
+    }
+
+    function updateStatusIndicator() {
+        if (state.serverMode) {
+            syncStatus.textContent = 'Synced';
+            syncDot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500 status-pulse';
+        } else {
+            syncStatus.textContent = 'Local Mode';
+            syncDot.className = 'w-1.5 h-1.5 rounded-full bg-amber-500 status-pulse';
+        }
+    }
+
+    // 2. DATA SYNCHRONIZATION (Fetch & Save)
+    async function fetchData() {
+        if (state.serverMode) {
+            try {
+                const response = await fetch('fetch.php', { method: 'GET', cache: 'no-store' });
+                if (response.ok) {
+                    const data = await response.json();
+                    handleDataResponse(data);
+                } else {
+                    throw new Error('Server returned error status');
+                }
+            } catch (e) {
+                console.error('Fetch error:', e);
+                showToast('Sync connection lost. Retrying...', 'error');
+            }
+        } else {
+            // LocalStorage mode implementation
+            let localData = localStorage.getItem('lg_data');
+            if (!localData) {
+                // Initialize default
+                const defaultData = {
+                    latest: {
+                        text: "Welcome to Liquid Glass. Paste your text here to instantly sync it across all your devices.",
+                        time: new Date().toISOString().slice(0, 19).replace('T', ' ')
+                    },
+                    history: []
+                };
+                localStorage.setItem('lg_data', JSON.stringify(defaultData));
+                localData = JSON.stringify(defaultData);
+            }
+            handleDataResponse(JSON.parse(localData));
+        }
+    }
+
+    function handleDataResponse(data) {
+        if (!data || !data.latest) return;
+        
+        const newText = data.latest.text;
+        const newTime = data.latest.time;
+        const newHistory = data.history || [];
+
+        // Determine if text has changed
+        if (newText !== state.currentText) {
+            animateTextChange(newText, newTime);
+        } else {
+            timeDisplay.textContent = `Synced: ${formatRelativeTime(newTime)}`;
+        }
+        
+        state.currentText = newText;
+        state.lastTime = newTime;
+        
+        // Render history in the drawer ONLY if the history actually changed.
+        // This is a major optimization preventing lag during fast 1s sync loops.
+        const historyChanged = JSON.stringify(newHistory) !== JSON.stringify(state.history);
+        if (historyChanged) {
+            state.history = newHistory;
+            renderHistory();
+        }
+    }
+
+    // Cinematic Text Transition
+    function animateTextChange(text, time) {
+        textDisplay.classList.add('text-updating');
+        
+        setTimeout(() => {
+            // Secure text rendering (XSS Prevention)
+            textDisplay.textContent = text;
+            timeDisplay.textContent = `Synced: ${formatRelativeTime(time)}`;
+            charCount.textContent = `${text.length} char${text.length !== 1 ? 's' : ''}`;
+            
+            // Trigger container glow flash
+            const container = document.getElementById('text-box-container');
+            container.style.borderColor = 'rgba(99, 102, 241, 0.4)';
+            container.style.boxShadow = '0 30px 70px rgba(0, 0, 0, 0.5), 0 0 40px rgba(99, 102, 241, 0.25), inset 0 1px 1px rgba(255, 255, 255, 0.15)';
+            
+            setTimeout(() => {
+                textDisplay.classList.remove('text-updating');
+                setTimeout(() => {
+                    container.style.borderColor = '';
+                    container.style.boxShadow = '';
+                }, 1000);
+            }, 50);
+        }, 350);
+    }
+
+    async function saveText(text) {
+        text = text.trim();
+        if (!text) {
+            showToast('Cannot save empty text!', 'error');
+            return;
+        }
+
+        // Character limit of 5000 removed per user request
+
+        // Immediate indicator
+        syncStatus.textContent = 'Syncing...';
+        syncDot.className = 'w-1.5 h-1.5 rounded-full bg-blue-400 animate-ping';
+
+        if (state.serverMode) {
+            try {
+                const response = await fetch('save.php', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ text: text })
+                });
+                
+                const result = await response.json();
+                if (result.success) {
+                    showToast('Clipboard synchronized!', 'success');
+                    // Optimization: Use response payload directly instead of making a second redundant fetch.
+                    handleDataResponse(result);
+                } else {
+                    showToast(result.error || 'Failed to sync text.', 'error');
+                }
+            } catch (e) {
+                console.error('Save error:', e);
+                showToast('Network error, saving locally...', 'warning');
+                saveLocally(text);
+            }
+        } else {
+            saveLocally(text);
+            showToast('Saved to local storage!', 'success');
+        }
+        
+        updateStatusIndicator();
+    }
+
+    function saveLocally(text) {
+        let localData = localStorage.getItem('lg_data');
+        let data = localData ? JSON.parse(localData) : { latest: {}, history: [] };
+        
+        // Prevent duplicate save if identical to latest
+        if (data.latest.text === text) {
+            updateStatusIndicator();
+            return;
+        }
+
+        // Archive old latest
+        if (data.latest.text) {
+            const duplicate = data.history.length > 0 && data.history[0].text === data.latest.text;
+            if (!duplicate) {
+                data.history.unshift(data.latest);
+                if (data.history.length > 30) data.history.pop();
+            }
+        }
+
+        // Update latest
+        data.latest = {
+            text: text,
+            time: new Date().toISOString().slice(0, 19).replace('T', ' ')
+        };
+
+        localStorage.setItem('lg_data', JSON.stringify(data));
+        handleDataResponse(data);
+    }
+
+    async function clearHistory() {
+        if (state.serverMode) {
+            try {
+                const response = await fetch('save.php', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'clear_history' })
+                });
+                
+                const result = await response.json();
+                if (result.success) {
+                    showToast('History cleared!', 'success');
+                    handleDataResponse(result);
+                } else {
+                    showToast(result.error || 'Failed to clear history.', 'error');
+                }
+            } catch (e) {
+                console.error('Clear history error:', e);
+                showToast('Error communicating with server.', 'error');
+            }
+        } else {
+            let localData = localStorage.getItem('lg_data');
+            if (localData) {
+                let data = JSON.parse(localData);
+                data.history = [];
+                localStorage.setItem('lg_data', JSON.stringify(data));
+                handleDataResponse(data);
+            }
+            showToast('Local history cleared!', 'success');
+        }
+    }
+
+    // 3. RENDER HISTORY LIST
+    function renderHistory() {
+        historyList.innerHTML = '';
+        
+        if (state.history.length === 0) {
+            const emptyState = document.createElement('div');
+            emptyState.className = 'flex flex-col items-center justify-center py-12 text-center space-y-3 opacity-40';
+            emptyState.innerHTML = `
+                <svg class="w-10 h-10 stroke-1 stroke-white" fill="none" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25" />
+                </svg>
+                <p class="text-xs font-light text-white tracking-wide">No history items yet</p>
+            `;
+            historyList.appendChild(emptyState);
+            return;
+        }
+
+        state.history.forEach((item) => {
+            const card = document.createElement('div');
+            card.className = 'history-card p-4 rounded-2xl border border-white/5 bg-white/[0.02] flex flex-col justify-between space-y-3 cursor-pointer relative overflow-hidden group/card';
+            
+            // Truncate text for preview
+            const maxLen = 80;
+            const previewText = item.text.length > maxLen ? item.text.substring(0, maxLen) + '...' : item.text;
+            
+            // Escaped text for display
+            const safePreview = escapeHTML(previewText);
+
+            card.innerHTML = `
+                <p class="text-xs font-light text-white/80 leading-relaxed whitespace-pre-wrap break-words pr-12 select-none font-sans">${safePreview}</p>
+                <div class="flex items-center justify-between pt-1">
+                    <span class="text-[10px] text-white/35 font-mono">${formatRelativeTime(item.time)}</span>
+                    <div class="flex items-center space-x-1.5">
+                        <!-- Individual Delete Button -->
+                        <button class="history-delete-btn p-1.5 rounded-lg bg-white/5 border border-white/5 text-white/40 transition-all active:scale-90 cursor-pointer" title="Delete from history">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                            </svg>
+                        </button>
+                        <!-- Copy/Restore Button -->
+                        <button class="restore-btn p-1.5 rounded-lg bg-white/5 hover:bg-indigo-500/20 hover:text-indigo-200 border border-white/5 hover:border-indigo-500/30 text-white/40 transition-all active:scale-90 cursor-pointer" title="Restore and Copy">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M8 7v8a2 2 0 002 2h6M8 7V5a2 2 0 012-2h4.586a1 1 0 01.707.293l4.414 4.414a1 1 0 01.293.707V15a2 2 0 01-2 2h-2M8 7H6a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2v-2" />
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+            `;
+
+            // Event: Restore history item on click
+            card.addEventListener('click', async (e) => {
+                if (e.target.closest('.restore-btn') || e.target.closest('.history-delete-btn')) return;
+                
+                await saveText(item.text);
+                copyToClipboard(item.text, false);
+                showToast('Clipboard restored to selected item!', 'success');
+                closeDrawer();
+            });
+
+            card.querySelector('.restore-btn').addEventListener('click', (e) => {
+                e.stopPropagation();
+                copyToClipboard(item.text, true);
+            });
+
+            card.querySelector('.history-delete-btn').addEventListener('click', (e) => {
+                e.stopPropagation();
+                deleteHistoryItem(item.time);
+            });
+
+            historyList.appendChild(card);
+        });
+    }
+
+    // Function to delete a single history item
+    async function deleteHistoryItem(time) {
+        if (!time) return;
+        
+        syncStatus.textContent = 'Deleting...';
+        syncDot.className = 'w-1.5 h-1.5 rounded-full bg-rose-400 animate-ping';
+
+        if (state.serverMode) {
+            try {
+                const response = await fetch('save.php', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'delete_item', time: time })
+                });
+                const result = await response.json();
+                if (result.success) {
+                    showToast('Item deleted from history.', 'success');
+                    handleDataResponse(result);
+                } else {
+                    showToast(result.error || 'Failed to delete item.', 'error');
+                }
+            } catch (e) {
+                console.error('Delete item error:', e);
+                showToast('Error communicating with server.', 'error');
+            }
+        } else {
+            // Local fallback
+            let localData = localStorage.getItem('lg_data');
+            if (localData) {
+                let data = JSON.parse(localData);
+                data.history = data.history.filter(item => item.time !== time);
+                localStorage.setItem('lg_data', JSON.stringify(data));
+                handleDataResponse(data);
+            }
+            showToast('Item deleted from local history.', 'success');
+        }
+
+        updateStatusIndicator();
+    }
+
+    // 4. CLIPBOARD OPERATIONS
+    async function copyToClipboard(text, showNotification = true) {
+        if (!text) return;
+        
+        try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                await navigator.clipboard.writeText(text);
+                if (showNotification) showToast('Copied to clipboard!', 'success');
+            } else {
+                const textarea = document.createElement('textarea');
+                textarea.value = text;
+                textarea.style.position = 'fixed';
+                textarea.style.opacity = '0';
+                document.body.appendChild(textarea);
+                textarea.select();
+                const successful = document.execCommand('copy');
+                document.body.removeChild(textarea);
+                
+                if (successful) {
+                    if (showNotification) showToast('Copied to clipboard (fallback)!', 'success');
+                } else {
+                    throw new Error('Fallback copy failed');
+                }
+            }
+        } catch (err) {
+            console.error('Copy failed:', err);
+            showToast('Unable to copy. Please select and copy manually.', 'error');
+        }
+    }
+
+    async function pasteFromClipboard() {
+        try {
+            if (navigator.clipboard && navigator.clipboard.readText) {
+                const text = await navigator.clipboard.readText();
+                if (text && text.trim() !== '') {
+                    await saveText(text);
+                } else {
+                    showToast('Clipboard is empty or contains non-text content.', 'warning');
+                }
+            } else {
+                openModal();
+            }
+        } catch (err) {
+            console.warn('Clipboard read blocked or unsupported. Opening manual paste modal.', err);
+            openModal();
+        }
+    }
+
+    // 5. TOAST NOTIFICATIONS
+    function showToast(message, type = 'success') {
+        const toast = document.createElement('div');
+        toast.className = 'toast-active flex items-center space-x-2.5 px-5 py-3 rounded-full border bg-[#12121c]/80 backdrop-blur-xl text-sm font-medium shadow-[0_10px_25px_rgba(0,0,0,0.35)] pointer-events-auto transition-all duration-300';
+        
+        let icon = '';
+        if (type === 'success') {
+            toast.classList.add('border-emerald-500/25', 'text-emerald-200');
+            icon = `<svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>`;
+        } else if (type === 'error') {
+            toast.classList.add('border-rose-500/25', 'text-rose-200');
+            icon = `<svg class="w-4 h-4 text-rose-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>`;
+        } else if (type === 'warning') {
+            toast.classList.add('border-amber-500/25', 'text-amber-200');
+            icon = `<svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>`;
+        } else {
+            toast.classList.add('border-white/10', 'text-white/95');
+            icon = `<svg class="w-4 h-4 text-white/80" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`;
+        }
+
+        toast.innerHTML = `${icon}<span>${message}</span>`;
+        toastContainer.appendChild(toast);
+
+        setTimeout(() => {
+            toast.classList.remove('toast-active');
+            toast.classList.add('toast-exit');
+            toast.addEventListener('animationend', () => {
+                toast.remove();
+            });
+        }, 2800);
+    }
+
+    // 6. AUTO-SYNC TIMER CONTROLLER
+    function setupAutoSync() {
+        if (state.intervalId) {
+            clearInterval(state.intervalId);
+            state.intervalId = null;
+        }
+
+        if (state.autoSync) {
+            state.intervalId = setInterval(async () => {
+                await fetchData();
+            }, state.syncInterval);
+        }
+    }
+
+    // 7. DRAWER INTERACTIVE ANIMATION
+    function toggleDrawer() {
+        const isOpen = menuToggleBtn.classList.contains('menu-open');
+        if (isOpen) {
+            closeDrawer();
+        } else {
+            openDrawer();
+        }
+    }
+
+    function openDrawer() {
+        menuToggleBtn.classList.add('menu-open');
+        sideDrawer.classList.remove('translate-x-full');
+        document.addEventListener('keydown', handleEscapeKey);
+    }
+
+    function closeDrawer() {
+        menuToggleBtn.classList.remove('menu-open');
+        sideDrawer.classList.add('translate-x-full');
+        document.removeEventListener('keydown', handleEscapeKey);
+    }
+
+    function handleEscapeKey(e) {
+        if (e.key === 'Escape') {
+            closeDrawer();
+            closeModal();
+        }
+    }
+
+    // 8. FALLBACK PASTE MODAL
+    function openModal() {
+        pasteModal.classList.remove('opacity-0', 'pointer-events-none');
+        const modalContent = pasteModal.querySelector('.transform');
+        modalContent.classList.remove('scale-95');
+        modalContent.classList.add('scale-100');
+        modalPasteInput.value = '';
+        setTimeout(() => modalPasteInput.focus(), 100);
+    }
+
+    function closeModal() {
+        pasteModal.classList.add('opacity-0', 'pointer-events-none');
+        const modalContent = pasteModal.querySelector('.transform');
+        modalContent.classList.remove('scale-100');
+        modalContent.classList.add('scale-95');
+    }
+
+    // 9. HELPER FUNCTIONS
+    function escapeHTML(str) {
+        return str
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#039;');
+    }
+
+    // Relative Time Formatter
+    function formatRelativeTime(dateStr) {
+        if (!dateStr) return 'Unknown';
+        const formattedStr = dateStr.replace(/-/g, '/');
+        const date = new Date(formattedStr);
+        if (isNaN(date.getTime())) return dateStr;
+        
+        const now = new Date();
+        const diffMs = now - date;
+        const diffSec = Math.floor(diffMs / 1000);
+        const diffMin = Math.floor(diffSec / 60);
+        const diffHr = Math.floor(diffMin / 60);
+        const diffDays = Math.floor(diffHr / 24);
+
+        if (diffSec < 5) return 'Just now';
+        if (diffSec < 60) return `${diffSec}s ago`;
+        if (diffMin < 60) return `${diffMin}m ago`;
+        if (diffHr < 24) return `${diffHr}h ago`;
+        return `${diffDays}d ago`;
+    }
+
+    // 10. BIND EVENT LISTENERS
+    function bindEvents() {
+        copyBtn.addEventListener('click', () => {
+            copyToClipboard(state.currentText);
+        });
+
+        pasteBtn.addEventListener('click', () => {
+            pasteFromClipboard();
+        });
+
+        menuToggleBtn.addEventListener('click', toggleDrawer);
+
+        document.addEventListener('click', (e) => {
+            if (!sideDrawer.contains(e.target) && 
+                !menuToggleBtn.contains(e.target) && 
+                !menuToggleBtn.classList.contains('translate-x-full') &&
+                menuToggleBtn.classList.contains('menu-open')) {
+                closeDrawer();
+            }
+        });
+
+        clearHistoryBtn.addEventListener('click', () => {
+            if (confirm('Are you sure you want to clear your clipboard history? The current clipboard will be kept.')) {
+                clearHistory();
+            }
+        });
+
+        // Refactored Toggle Event using class swaps
+        autoSyncToggle.addEventListener('click', () => {
+            state.autoSync = !state.autoSync;
+            localStorage.setItem('lg_auto_sync', state.autoSync);
+            updateSettingsUI();
+            setupAutoSync();
+            showToast(`Auto sync turned ${state.autoSync ? 'ON' : 'OFF'}`, 'info');
+        });
+
+        intervalOptions.forEach(opt => {
+            opt.addEventListener('click', () => {
+                const value = parseInt(opt.getAttribute('data-value'), 10);
+                state.syncInterval = value;
+                localStorage.setItem('lg_sync_interval', value);
+                updateSettingsUI();
+                setupAutoSync();
+                showToast(`Sync interval set to ${value / 1000}s`, 'info');
+            });
+        });
+
+        modalCancelBtn.addEventListener('click', closeModal);
+        
+        modalSyncBtn.addEventListener('click', async () => {
+            const pastedText = modalPasteInput.value;
+            if (pastedText && pastedText.trim() !== '') {
+                await saveText(pastedText);
+                closeModal();
+            } else {
+                showToast('Please enter some text first.', 'warning');
+            }
+        });
+
+        pasteModal.addEventListener('click', (e) => {
+            if (e.target === pasteModal) {
+                closeModal();
+            }
+        });
+
+        modalPasteInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+                modalSyncBtn.click();
+            }
+        });
+    }
+
+    init();
+});
