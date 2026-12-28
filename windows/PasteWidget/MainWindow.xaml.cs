@@ -19,7 +19,11 @@ public partial class MainWindow : Window
         Loaded += (_, _) => Place();
         SystemParameters.StaticPropertyChanged += (_, _) => Dispatcher.Invoke(Place);
         noticeTimer.Tick += (_, _) => { noticeTimer.Stop(); Notice.Visibility = Visibility.Collapsed; };
-        MouseLeave += (_, _) => { if (expanded) SetOpen(false); };
+        MouseLeave += (_, _) => {
+            var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(450) };
+            timer.Tick += (_, _) => { timer.Stop(); if (expanded && !IsMouseOver) SetOpen(false); };
+            timer.Start();
+        };
     }
     void Place()
     {
