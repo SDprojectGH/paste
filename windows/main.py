@@ -1,6 +1,6 @@
 import sys, math, ctypes
 from PySide6.QtCore import Qt, QTimer, QPointF, QVariantAnimation, QEasingCurve, QRectF
-from PySide6.QtGui import QPainter, QColor, QPainterPath, QPen, QCursor, QIcon
+from PySide6.QtGui import QPainter, QColor, QPainterPath, QPen, QCursor, QIcon, QRegion
 from PySide6.QtWidgets import QApplication, QWidget
 
 class Widget(QWidget):
@@ -19,6 +19,7 @@ class Widget(QWidget):
         self.hover = -1
         self.was_down = False
         self.place()
+        self.update_mask()
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.poll)
         self.timer.start(35)
@@ -28,7 +29,22 @@ class Widget(QWidget):
         self.setGeometry(s.right()-259, s.center().y()-145, 260, 290)
     def animate(self, v):
         self.progress = float(v)
+        self.update_mask()
         self.update()
+    def update_mask(self):
+        path = QPainterPath()
+        path.moveTo(260,42)
+        path.cubicTo(260,69,244,78,229,85)
+        path.cubicTo(208,95,200,104,200,125)
+        path.lineTo(200,165)
+        path.cubicTo(200,186,208,195,229,205)
+        path.cubicTo(244,212,260,221,260,248)
+        path.closeSubpath()
+        region = QRegion(path.toFillPolygon().toPolygon())
+        if self.progress > .01:
+            for c in self.centers():
+                region |= QRegion(round(c.x()-24),round(c.y()-24),48,48,QRegion.Ellipse)
+        self.setMask(region)
     def toggle(self, state=None):
         self.opened = not self.opened if state is None else state
         self.anim.stop()
