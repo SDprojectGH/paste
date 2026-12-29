@@ -7,9 +7,12 @@
     <Nullable>enable</Nullable>
     <AssemblyName>Paste</AssemblyName>
 
-    <!-- Publish a self-contained folder; avoids the .NET SDK single-file bundler issue. -->
+    <!-- Produce one portable EXE; native WPF/runtime components self-extract at launch. -->
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>true</SelfContained>
-    <PublishSingleFile>false</PublishSingleFile>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <IncludeAllContentForSelfExtract>true</IncludeAllContentForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
   </PropertyGroup>
 </Project>
