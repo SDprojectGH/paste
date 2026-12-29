@@ -47,7 +47,7 @@ public partial class MainWindow : Window
     void Place()
     {
         var area = SystemParameters.WorkArea;
-        Left = area.Right - Width;
+        Left = SystemParameters.PrimaryScreenWidth - Width;
         Top = area.Top + (area.Height - Height) / 2;
     }
     void EdgeEnter(object sender, System.Windows.Input.MouseEventArgs e)
@@ -130,7 +130,7 @@ public partial class MainWindow : Window
             var b = new Button { Width = 26, Height = 26, Background = new SolidColorBrush(Color.FromRgb(41,44,52)), Foreground = Brushes.White, ToolTip = s.Name, Focusable = false, Visibility = Visibility.Visible };
             var font = new FontFamily(new Uri("pack://application:,,,/"), "./Fonts/#Font Awesome 6 Free Solid");
             b.Content = new TextBlock { Text = char.ConvertFromUtf32(Convert.ToInt32(s.Icon,16)), FontFamily = font, FontSize = 14, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-            Canvas.SetLeft(b, 192);
+            Canvas.SetLeft(b, 151);
             Canvas.SetTop(b, i < above ? center - 27 - (above - i) * 30 : center + 27 + (i - above) * 30);
             b.MouseEnter += PanelEnter; b.MouseLeave += PanelLeave;
             b.Click += (_, _) => { try { Process.Start(new ProcessStartInfo(s.Url) { UseShellExecute = true }); SetOpen(false); } catch { ShowNotice("Cannot open URL"); } };
