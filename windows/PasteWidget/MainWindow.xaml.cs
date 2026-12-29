@@ -13,17 +13,28 @@ public partial class MainWindow : Window
     bool expanded, busy;
     int animationVersion;
     readonly DispatcherTimer noticeTimer = new() { Interval = TimeSpan.FromSeconds(3) };
+    readonly DispatcherTimer closeTimer = new() { Interval = TimeSpan.FromMilliseconds(900) };
     public MainWindow()
     {
         InitializeComponent();
         Loaded += (_, _) => Place();
         SystemParameters.StaticPropertyChanged += (_, _) => Dispatcher.Invoke(Place);
         noticeTimer.Tick += (_, _) => { noticeTimer.Stop(); Notice.Visibility = Visibility.Collapsed; };
-        MouseLeave += (_, _) => {
-            var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(450) };
-            timer.Tick += (_, _) => { timer.Stop(); if (expanded && !IsMouseOver) SetOpen(false); };
-            timer.Start();
+        closeTimer.Tick += (_, _) =>
+        {
+            closeTimer.Stop();
+            if (expanded && !IsPointerOverActiveArea())
+            {
+                SetOpen(false);
+                HoverEdge(false);
+            }
         };
+    }
+    bool IsPointerOverActiveArea() => EdgeShape.IsMouseOver || Handle.IsMouseOver || CopyButton.IsMouseOver || PasteButton.IsMouseOver;
+    void ScheduleClose()
+    {
+        closeTimer.Stop();
+        closeTimer.Start();
     }
     void Place()
     {
@@ -31,11 +42,17 @@ public partial class MainWindow : Window
         Left = area.Right - Width;
         Top = area.Top + (area.Height - Height) / 2;
     }
-    void HandleEnter(object sender, System.Windows.Input.MouseEventArgs e) => HoverEdge(true);
-    void HandleLeave(object sender, System.Windows.Input.MouseEventArgs e) => HoverEdge(false);
+    void EdgeEnter(object sender, System.Windows.Input.MouseEventArgs e)
+    {
+        closeTimer.Stop();
+        HoverEdge(true);
+        if (!expanded) SetOpen(true);
+    }
+    void EdgeLeave(object sender, System.Windows.Input.MouseEventArgs e) => ScheduleClose();
+    void PanelEnter(object sender, System.Windows.Input.MouseEventArgs e) => closeTimer.Stop();
+    void PanelLeave(object sender, System.Windows.Input.MouseEventArgs e) => ScheduleClose();
     void HoverEdge(bool enter)
     {
-        // Keep the right edge anchored while the curved lip gently expands.
         if (EdgeShape.RenderTransform is not System.Windows.Media.ScaleTransform)
             EdgeShape.RenderTransform = new System.Windows.Media.ScaleTransform(1, 1);
         var scale = (System.Windows.Media.ScaleTransform)EdgeShape.RenderTransform;
@@ -48,7 +65,11 @@ public partial class MainWindow : Window
         move.BeginAnimation(System.Windows.Media.TranslateTransform.XProperty,
             new DoubleAnimation(enter ? -7 : 0, TimeSpan.FromMilliseconds(220)) { EasingFunction = ease });
     }
-    void Toggle(object sender, RoutedEventArgs e) => SetOpen(!expanded);
+    void Toggle(object sender, RoutedEventArgs e)
+    {
+        closeTimer.Stop();
+        SetOpen(!expanded);
+    }
     void SetOpen(bool open)
     {
         expanded = open;
@@ -81,7 +102,6 @@ public partial class MainWindow : Window
         busy = true;
         try
         {
-            // Read the existing Windows clipboard; never synthesize keyboard shortcuts.
             string text = Clipboard.ContainsText() ? Clipboard.GetText() : "";
             if (string.IsNullOrEmpty(text)) { ShowNotice("کلیپ‌بورد متن ندارد"); return; }
             using var response = await Http.PostAsJsonAsync(Api, new { text });
