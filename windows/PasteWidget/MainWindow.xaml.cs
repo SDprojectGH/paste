@@ -84,7 +84,11 @@ public partial class MainWindow : Window
         int version = ++animationVersion;
         Animate(CopyButton, CopyMove, open, 32, 38, version);
         Animate(PasteButton, PasteMove, open, 32, -38, version);
-        foreach (var b in extraButtons) b.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+        foreach (var b in extraButtons)
+        {
+            if (b.RenderTransform is not TranslateTransform move) { move = new TranslateTransform(); b.RenderTransform = move; }
+            Animate(b, move, open, 32, -20, version);
+        }
     }
     void Animate(System.Windows.Controls.Button b, System.Windows.Media.TranslateTransform t, bool open, double dx, double dy, int version)
     {
@@ -107,6 +111,17 @@ public partial class MainWindow : Window
     readonly List<Button> extraButtons = new();
     void RebuildShortcuts()
     {
+        // Keep the main handle centered on the screen while extending the
+        // flyout downward for each additional shortcut.
+        double extraHeight = App.Shortcuts.Count * 43;
+        Height = 220 + extraHeight;
+        double offset = extraHeight / 2;
+        Canvas.SetTop(EdgeShape, offset);
+        Canvas.SetTop(Handle, 87 + offset);
+        Canvas.SetTop(CopyButton, 52 + offset);
+        Canvas.SetTop(PasteButton, 126 + offset);
+        Canvas.SetTop(Notice, 3 + offset);
+        Place();
         foreach (var b in extraButtons) Surface.Children.Remove(b);
         extraButtons.Clear();
         int i = 0;
@@ -115,7 +130,8 @@ public partial class MainWindow : Window
             var b = new Button { Width = 36, Height = 36, Background = new SolidColorBrush(Color.FromRgb(41,44,52)), Foreground = Brushes.White, ToolTip = s.Name, Focusable = false, Visibility = expanded ? Visibility.Visible : Visibility.Collapsed };
             var font = new FontFamily(new Uri("pack://application:,,,/"), "./Fonts/#Font Awesome 6 Free Solid");
             b.Content = new TextBlock { Text = char.ConvertFromUtf32(Convert.ToInt32(s.Icon,16)), FontFamily = font, FontSize = 17, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-            Canvas.SetLeft(b, 82 - (i / 4) * 40); Canvas.SetTop(b, 36 + (i % 4) * 43);
+            Canvas.SetLeft(b, 131);
+            Canvas.SetTop(b, 174 + offset + i * 43);
             b.MouseEnter += PanelEnter; b.MouseLeave += PanelLeave;
             b.Click += (_, _) => { try { Process.Start(new ProcessStartInfo(s.Url) { UseShellExecute = true }); SetOpen(false); } catch { ShowNotice("Cannot open URL"); } };
             Surface.Children.Add(b); extraButtons.Add(b); i++;
