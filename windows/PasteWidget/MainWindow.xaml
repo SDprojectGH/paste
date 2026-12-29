@@ -2,7 +2,7 @@
  Title="Paste" Width="220" Height="220" WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize" ShowInTaskbar="False" Topmost="True" ShowActivated="False">
  <Canvas x:Name="Surface" Background="{x:Null}">
   <Path x:Name="EdgeShape" RenderTransformOrigin="1,0.5" Fill="#15161B" Data="M 220,0 C 220,32 216,43 207,55 C 196,69 190,78 190,96 L 190,124 C 190,142 196,151 207,165 C 216,177 220,188 220,220 Z" MouseEnter="EdgeEnter" MouseLeave="EdgeLeave"/>
-  <Button x:Name="Handle" Canvas.Left="190" Canvas.Top="87" Width="30" Height="46" Click="Toggle" ToolTip="Paste menu" Background="Transparent" BorderThickness="0" Cursor="Hand" Focusable="False">
+  <Button x:Name="Handle" Canvas.Left="190" Canvas.Top="87" Width="30" Height="46" MouseEnter="EdgeEnter" MouseLeave="EdgeLeave" Click="Toggle" ToolTip="Paste menu" Background="Transparent" BorderThickness="0" Cursor="Hand" Focusable="False">
    <Button.Template><ControlTemplate TargetType="Button"><Border Background="Transparent"><Viewbox Width="19" Height="21"><Canvas Width="24" Height="26">
     <Path Stroke="#FFFFFF" StrokeThickness="1.8" StrokeLineJoin="Round" Data="M 8,5 L 5,5 Q 3,5 3,8 L 3,23 Q 3,25 5,25 L 19,25 Q 21,25 21,23 L 21,8 Q 21,5 19,5 L 16,5" />
     <Path Stroke="#FFFFFF" StrokeThickness="1.8" Fill="#15161B" Data="M 9,3 Q 9,1 12,1 Q 15,1 15,3 L 16,3 L 16,8 L 8,8 L 8,3 Z" />
