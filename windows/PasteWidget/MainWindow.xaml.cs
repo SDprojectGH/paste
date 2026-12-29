@@ -38,7 +38,7 @@ public partial class MainWindow : Window
             }
         };
     }
-    bool IsPointerOverActiveArea() => EdgeShape.IsMouseOver || Handle.IsMouseOver || CopyButton.IsMouseOver || PasteButton.IsMouseOver || extraButtons.Exists(b => b.IsMouseOver);
+    bool IsPointerOverActiveArea() => EdgeShape.IsMouseOver || Handle.IsMouseOver || CopyButton.IsMouseOver || PasteButton.IsMouseOver;
     void ScheduleClose()
     {
         closeTimer.Stop();
@@ -83,12 +83,8 @@ public partial class MainWindow : Window
         expanded = open;
         int version = ++animationVersion;
         Animate(CopyButton, CopyMove, open, 32, 38, version);
-        Animate(PasteButton, PasteMove, open, 32, -38 - App.Shortcuts.Count * 43, version);
-        foreach (var b in extraButtons)
-        {
-            if (b.RenderTransform is not TranslateTransform move) { move = new TranslateTransform(); b.RenderTransform = move; }
-            Animate(b, move, open, 32, -20, version);
-        }
+        Animate(PasteButton, PasteMove, open, 32, -38, version);
+
     }
     void Animate(System.Windows.Controls.Button b, System.Windows.Media.TranslateTransform t, bool open, double dx, double dy, int version)
     {
@@ -111,27 +107,31 @@ public partial class MainWindow : Window
     readonly List<Button> extraButtons = new();
     void RebuildShortcuts()
     {
-        // Keep the main handle centered on the screen while extending the
-        // flyout downward for each additional shortcut.
-        double extraHeight = App.Shortcuts.Count * 43;
-        Height = 220 + extraHeight;
-        double offset = extraHeight / 2;
-        Canvas.SetTop(EdgeShape, offset);
-        Canvas.SetTop(Handle, 87 + offset);
-        Canvas.SetTop(CopyButton, 52 + offset);
-        Canvas.SetTop(PasteButton, 126 + offset + extraHeight);
-        Canvas.SetTop(Notice, 3 + offset);
+        // Shortcuts remain visible on the edge even while the menu is closed.
+        int count = App.Shortcuts.Count;
+        int above = (count + 1) / 2;
+        int below = count / 2;
+        double half = Math.Max(110, 45 + Math.Max(above, below) * 34);
+        Height = half * 2;
+        double center = half;
+        Canvas.SetTop(EdgeShape, 0);
+        EdgeShape.Height = Height;
+        EdgeShape.Stretch = Stretch.Fill;
+        Canvas.SetTop(Handle, center - 23);
+        Canvas.SetTop(CopyButton, center - 45);
+        Canvas.SetTop(PasteButton, center + 29);
+        Canvas.SetTop(Notice, center - 107);
         Place();
         foreach (var b in extraButtons) Surface.Children.Remove(b);
         extraButtons.Clear();
         int i = 0;
         foreach (var s in App.Shortcuts)
         {
-            var b = new Button { Width = 36, Height = 36, Background = new SolidColorBrush(Color.FromRgb(41,44,52)), Foreground = Brushes.White, ToolTip = s.Name, Focusable = false, Visibility = expanded ? Visibility.Visible : Visibility.Collapsed };
+            var b = new Button { Width = 26, Height = 26, Background = new SolidColorBrush(Color.FromRgb(41,44,52)), Foreground = Brushes.White, ToolTip = s.Name, Focusable = false, Visibility = Visibility.Visible };
             var font = new FontFamily(new Uri("pack://application:,,,/"), "./Fonts/#Font Awesome 6 Free Solid");
-            b.Content = new TextBlock { Text = char.ConvertFromUtf32(Convert.ToInt32(s.Icon,16)), FontFamily = font, FontSize = 17, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-            Canvas.SetLeft(b, 128);
-            Canvas.SetTop(b, 95 + offset + i * 43);
+            b.Content = new TextBlock { Text = char.ConvertFromUtf32(Convert.ToInt32(s.Icon,16)), FontFamily = font, FontSize = 14, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            Canvas.SetLeft(b, 192);
+            Canvas.SetTop(b, i < above ? center - 27 - (above - i) * 30 : center + 27 + (i - above) * 30);
             b.MouseEnter += PanelEnter; b.MouseLeave += PanelLeave;
             b.Click += (_, _) => { try { Process.Start(new ProcessStartInfo(s.Url) { UseShellExecute = true }); SetOpen(false); } catch { ShowNotice("Cannot open URL"); } };
             Surface.Children.Add(b); extraButtons.Add(b); i++;
