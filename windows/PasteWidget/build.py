@@ -2,6 +2,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import urllib.request
 
 PROJECT_DIR = Path(__file__).resolve().parent
 PROJECT_FILE = PROJECT_DIR / "PasteWidget.csproj"
@@ -25,6 +26,20 @@ def main() -> int:
         print("Install the .NET 8 SDK, then run this file again.")
         input("\nPress Enter to exit...")
         return 1
+
+    font = PROJECT_DIR / "Fonts" / "fa-solid-900.ttf"
+    if not font.is_file():
+        try:
+            font.parent.mkdir(parents=True, exist_ok=True)
+            print("Downloading Font Awesome 6 icons...")
+            urllib.request.urlretrieve(
+                "https://raw.githubusercontent.com/FortAwesome/Font-Awesome/6.x/webfonts/fa-solid-900.ttf",
+                font,
+            )
+        except Exception as error:
+            print(f"Font download failed: {error}")
+            input("\\nPress Enter to exit...")
+            return 1
 
     # Remove the previous publish output so old sidecar files cannot be mistaken
     # for files required by the new single-file build.
