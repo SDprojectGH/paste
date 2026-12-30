@@ -138,7 +138,7 @@ public partial class MainWindow : Window
             var template = new ControlTemplate(typeof(Button));
             var border = new FrameworkElementFactory(typeof(Border));
             border.SetValue(Border.BackgroundProperty, Brushes.Transparent);
-            border.SetValue(Border.ChildProperty, new FrameworkElementFactory(typeof(ContentPresenter)));
+            border.AppendChild(new FrameworkElementFactory(typeof(ContentPresenter)));
             template.VisualTree = border;
             b.Template = template;
             var move = new TranslateTransform();
