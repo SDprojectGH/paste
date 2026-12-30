@@ -48,7 +48,7 @@ public partial class MainWindow : Window
     {
         var area = SystemParameters.WorkArea;
         Left = SystemParameters.PrimaryScreenWidth - Width;
-        Top = area.Top + (area.Height - Height) / 2;
+        Top = area.Top + area.Height / 2 - 110;
     }
     void EdgeEnter(object sender, System.Windows.Input.MouseEventArgs e)
     {
@@ -109,14 +109,16 @@ public partial class MainWindow : Window
     {
         // Shortcuts remain visible on the edge even while the menu is closed.
         int count = App.Shortcuts.Count;
-        int above = 0;
-        int below = count;
-        double half = Math.Max(110, 45 + below * 34);
-        Height = half * 2;
-        double center = half;
+        double center = 110;
+        Height = 220 + count * 30;
+        // Keep the curve's flat section behind every shortcut.
+        double bottom = 220 + count * 30;
+        EdgeShape.Stretch = Stretch.None;
+        EdgeShape.Width = 30;
+        EdgeShape.Height = bottom;
+        EdgeShape.Data = Geometry.Parse($"M 30,0 C 30,32 26,43 17,55 C 6,69 0,78 0,96 L 0,{bottom-96} C 0,{bottom-78} 6,{bottom-69} 17,{bottom-55} C 26,{bottom-43} 30,{bottom-32} 30,{bottom} Z");
+        Canvas.SetLeft(EdgeShape, 190);
         Canvas.SetTop(EdgeShape, 0);
-        EdgeShape.Height = Height;
-        EdgeShape.Stretch = Stretch.Fill;
         Canvas.SetTop(Handle, center - 23);
         Canvas.SetTop(CopyButton, center - 45);
         Canvas.SetTop(PasteButton, center + 29);
@@ -130,7 +132,7 @@ public partial class MainWindow : Window
             var b = new Button { Width = 26, Height = 26, Background = new SolidColorBrush(Color.FromRgb(41,44,52)), Foreground = Brushes.White, ToolTip = s.Name, Focusable = false, Visibility = Visibility.Visible };
             var font = new FontFamily(new Uri("pack://application:,,,/"), "./Fonts/#Font Awesome 6 Free Solid");
             b.Content = new TextBlock { Text = char.ConvertFromUtf32(Convert.ToInt32(s.Icon,16)), FontFamily = font, FontSize = 14, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-            Canvas.SetLeft(b, 151);
+            Canvas.SetLeft(b, 192);
             Canvas.SetTop(b, center + 28 + i * 30);
             b.MouseEnter += PanelEnter; b.MouseLeave += PanelLeave;
             b.Click += (_, _) => { try { Process.Start(new ProcessStartInfo(s.Url) { UseShellExecute = true }); SetOpen(false); } catch { ShowNotice("Cannot open URL"); } };
