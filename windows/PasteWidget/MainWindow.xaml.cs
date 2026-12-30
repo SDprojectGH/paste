@@ -38,7 +38,7 @@ public partial class MainWindow : Window
             }
         };
     }
-    bool IsPointerOverActiveArea() => EdgeShape.IsMouseOver || Handle.IsMouseOver || CopyButton.IsMouseOver || PasteButton.IsMouseOver;
+    bool IsPointerOverActiveArea() => EdgeShape.IsMouseOver || Handle.IsMouseOver || CopyButton.IsMouseOver || PasteButton.IsMouseOver || extraButtons.Exists(b => b.IsMouseOver);
     void ScheduleClose()
     {
         closeTimer.Stop();
@@ -72,6 +72,10 @@ public partial class MainWindow : Window
         var move = (System.Windows.Media.TranslateTransform)Handle.RenderTransform;
         move.BeginAnimation(System.Windows.Media.TranslateTransform.XProperty,
             new DoubleAnimation(enter ? -7 : 0, TimeSpan.FromMilliseconds(220)) { EasingFunction = ease });
+        foreach (var button in extraButtons)
+            if (button.RenderTransform is TranslateTransform shortcutMove)
+                shortcutMove.BeginAnimation(TranslateTransform.XProperty,
+                    new DoubleAnimation(enter ? -7 : 0, TimeSpan.FromMilliseconds(220)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
     }
     void Toggle(object sender, RoutedEventArgs e)
     {
@@ -139,10 +143,8 @@ public partial class MainWindow : Window
             b.Template = template;
             var move = new TranslateTransform();
             b.RenderTransform = move;
-            b.MouseEnter += (_, _) => move.BeginAnimation(TranslateTransform.XProperty,
-                new DoubleAnimation(-7, TimeSpan.FromMilliseconds(220)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
-            b.MouseLeave += (_, _) => move.BeginAnimation(TranslateTransform.XProperty,
-                new DoubleAnimation(0, TimeSpan.FromMilliseconds(220)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+            b.MouseEnter += EdgeEnter;
+            b.MouseLeave += EdgeLeave;
             var font = new FontFamily(new Uri("pack://application:,,,/"), "./Fonts/#Font Awesome 6 Free Solid");
             b.Content = new TextBlock { Text = char.ConvertFromUtf32(Convert.ToInt32(s.Icon,16)), FontFamily = font, FontSize = 14, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
             Canvas.SetLeft(b, 192);
@@ -150,8 +152,7 @@ public partial class MainWindow : Window
             b.MouseEnter += PanelEnter; b.MouseLeave += PanelLeave;
             b.Click += (_, _) => { try { Process.Start(new ProcessStartInfo(s.Url) { UseShellExecute = true }); SetOpen(false); } catch { ShowNotice("Cannot open URL"); } };
             Surface.Children.Add(b); extraButtons.Add(b);
-            move.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(12, 0, TimeSpan.FromMilliseconds(280)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
-            b.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(280)));
+
             i++;
         }
     }
