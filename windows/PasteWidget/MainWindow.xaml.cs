@@ -109,9 +109,9 @@ public partial class MainWindow : Window
     {
         // Shortcuts remain visible on the edge even while the menu is closed.
         int count = App.Shortcuts.Count;
-        int above = (count + 1) / 2;
-        int below = count / 2;
-        double half = Math.Max(110, 45 + Math.Max(above, below) * 34);
+        int above = 0;
+        int below = count;
+        double half = Math.Max(110, 45 + below * 34);
         Height = half * 2;
         double center = half;
         Canvas.SetTop(EdgeShape, 0);
@@ -131,7 +131,7 @@ public partial class MainWindow : Window
             var font = new FontFamily(new Uri("pack://application:,,,/"), "./Fonts/#Font Awesome 6 Free Solid");
             b.Content = new TextBlock { Text = char.ConvertFromUtf32(Convert.ToInt32(s.Icon,16)), FontFamily = font, FontSize = 14, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
             Canvas.SetLeft(b, 151);
-            Canvas.SetTop(b, i < above ? center - 27 - (above - i) * 30 : center + 27 + (i - above) * 30);
+            Canvas.SetTop(b, center + 28 + i * 30);
             b.MouseEnter += PanelEnter; b.MouseLeave += PanelLeave;
             b.Click += (_, _) => { try { Process.Start(new ProcessStartInfo(s.Url) { UseShellExecute = true }); SetOpen(false); } catch { ShowNotice("Cannot open URL"); } };
             Surface.Children.Add(b); extraButtons.Add(b); i++;
