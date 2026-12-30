@@ -129,14 +129,30 @@ public partial class MainWindow : Window
         int i = 0;
         foreach (var s in App.Shortcuts)
         {
-            var b = new Button { Width = 26, Height = 26, Background = new SolidColorBrush(Color.FromRgb(41,44,52)), Foreground = Brushes.White, ToolTip = s.Name, Focusable = false, Visibility = Visibility.Visible };
+            var b = new Button { Width = 26, Height = 26, Background = Brushes.Transparent, BorderThickness = new Thickness(0), Foreground = Brushes.White, ToolTip = s.Name, Focusable = false, Cursor = Cursors.Hand, Visibility = Visibility.Visible };
+            // A transparent template removes the default WPF button chrome.
+            var template = new ControlTemplate(typeof(Button));
+            var border = new FrameworkElementFactory(typeof(Border));
+            border.SetValue(Border.BackgroundProperty, Brushes.Transparent);
+            border.SetValue(Border.ChildProperty, new FrameworkElementFactory(typeof(ContentPresenter)));
+            template.VisualTree = border;
+            b.Template = template;
+            var move = new TranslateTransform();
+            b.RenderTransform = move;
+            b.MouseEnter += (_, _) => move.BeginAnimation(TranslateTransform.XProperty,
+                new DoubleAnimation(-7, TimeSpan.FromMilliseconds(220)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+            b.MouseLeave += (_, _) => move.BeginAnimation(TranslateTransform.XProperty,
+                new DoubleAnimation(0, TimeSpan.FromMilliseconds(220)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
             var font = new FontFamily(new Uri("pack://application:,,,/"), "./Fonts/#Font Awesome 6 Free Solid");
             b.Content = new TextBlock { Text = char.ConvertFromUtf32(Convert.ToInt32(s.Icon,16)), FontFamily = font, FontSize = 14, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
             Canvas.SetLeft(b, 192);
             Canvas.SetTop(b, center + 28 + i * 30);
             b.MouseEnter += PanelEnter; b.MouseLeave += PanelLeave;
             b.Click += (_, _) => { try { Process.Start(new ProcessStartInfo(s.Url) { UseShellExecute = true }); SetOpen(false); } catch { ShowNotice("Cannot open URL"); } };
-            Surface.Children.Add(b); extraButtons.Add(b); i++;
+            Surface.Children.Add(b); extraButtons.Add(b);
+            move.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(12, 0, TimeSpan.FromMilliseconds(280)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+            b.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(280)));
+            i++;
         }
     }
     void ShowNotice(string message)
